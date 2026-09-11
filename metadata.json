@@ -1,0 +1,6 @@
+{
+  "name": "Queue Alert System",
+  "description": "Dual-strategy queue monitoring system combining reactive sustain-threshold alerts with proactive linear trend forecasting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
