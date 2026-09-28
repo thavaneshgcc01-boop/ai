@@ -9,8 +9,8 @@ interface HeaderProps {
   isSimulating: boolean;
   onToggleSimulate: () => void;
   sampleCount: number;
-  activeTab: 'live' | 'historical' | 'combined';
-  onSelectTab: (tab: 'live' | 'historical' | 'combined') => void;
+  activeTab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'combined';
+  onSelectTab: (tab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'combined') => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -118,35 +118,61 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Navigation View Tabs */}
-      <div className="max-w-7xl mx-auto flex items-center justify-between border-t border-slate-800/80 pt-2.5">
-        <div className="flex items-center bg-slate-950/80 p-1 rounded-lg border border-slate-800">
+      <div className="max-w-7xl mx-auto flex items-center justify-between border-t border-slate-800/80 pt-2.5 overflow-x-auto">
+        <div className="flex items-center bg-slate-950/80 p-1 rounded-lg border border-slate-800 flex-nowrap">
           <button
             onClick={() => onSelectTab('historical')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium whitespace-nowrap transition-all ${
               activeTab === 'historical'
                 ? 'bg-indigo-600 text-white shadow-sm font-semibold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            <span>Historical Queue Data</span>
+            <span>Historical Queue</span>
           </button>
 
           <button
             onClick={() => onSelectTab('live')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium whitespace-nowrap transition-all ${
               activeTab === 'live'
                 ? 'bg-indigo-600 text-white shadow-sm font-semibold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
-            <span>Live Monitor & Regression</span>
+            <span>Live Monitor</span>
+          </button>
+
+          <button
+            onClick={() => onSelectTab('benchmarks')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium whitespace-nowrap transition-all ${
+              activeTab === 'benchmarks'
+                ? 'bg-indigo-600 text-white shadow-sm font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5 text-amber-400" />
+            <span>Stress Benchmarks</span>
+            <span className="text-[10px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">60%</span>
+          </button>
+
+          <button
+            onClick={() => onSelectTab('integrations')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium whitespace-nowrap transition-all ${
+              activeTab === 'integrations'
+                ? 'bg-indigo-600 text-white shadow-sm font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Bell className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Webhooks & Traces</span>
+            <span className="text-[10px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono">60%</span>
           </button>
 
           <button
             onClick={() => onSelectTab('combined')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium transition-all ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium whitespace-nowrap transition-all ${
               activeTab === 'combined'
                 ? 'bg-indigo-600 text-white shadow-sm font-semibold'
                 : 'text-slate-400 hover:text-slate-200'

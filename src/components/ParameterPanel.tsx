@@ -157,6 +157,90 @@ export const ParameterPanel: React.FC<ParameterPanelProps> = ({
           </p>
         </div>
       </div>
+
+      {/* Advanced 60% Milestone Tuning Controls: Hysteresis, Cooldown, and Recency Weighting */}
+      <div className="mt-4 pt-3 border-t border-slate-800/80">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-400 mb-2.5">
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Advanced Anti-Flapping & Forecasting Parameters (Review 2 — 60% Milestone)</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* Hysteresis Offset */}
+          <div className="bg-slate-950/40 p-3 rounded-lg border border-slate-800/60">
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor="param-hysteresis" className="text-xs font-medium text-slate-300">
+                Hysteresis Delta (Δh)
+              </label>
+              <span className="text-xs font-mono font-bold text-emerald-400">
+                {config.hysteresis_count ?? 1} items
+              </span>
+            </div>
+            <input
+              id="param-hysteresis"
+              type="range"
+              min="0"
+              max="5"
+              step="1"
+              value={config.hysteresis_count ?? 1}
+              onChange={e => onChangeConfig({ hysteresis_count: parseInt(e.target.value) })}
+              className="w-full accent-emerald-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+            />
+            <p className="text-[10px] text-slate-500 mt-1 leading-tight">
+              Queue must drop below {config.threshold - (config.hysteresis_count ?? 1)} to clear active breach
+            </p>
+          </div>
+
+          {/* Cooldown Seconds */}
+          <div className="bg-slate-950/40 p-3 rounded-lg border border-slate-800/60">
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor="param-cooldown" className="text-xs font-medium text-slate-300">
+                Anti-Flap Cooldown
+              </label>
+              <span className="text-xs font-mono font-bold text-indigo-300">
+                {config.cooldown_seconds ?? 30}s
+              </span>
+            </div>
+            <input
+              id="param-cooldown"
+              type="range"
+              min="0"
+              max="120"
+              step="10"
+              value={config.cooldown_seconds ?? 30}
+              onChange={e => onChangeConfig({ cooldown_seconds: parseInt(e.target.value) })}
+              className="w-full accent-indigo-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+            />
+            <p className="text-[10px] text-slate-500 mt-1 leading-tight">
+              Suppresses rapid oscillating de-escalations during noisy traffic
+            </p>
+          </div>
+
+          {/* Recency-Weighted Decay */}
+          <div className="bg-slate-950/40 p-3 rounded-lg border border-slate-800/60 flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-slate-300">
+                Recency Weighting
+              </label>
+              <button
+                type="button"
+                onClick={() => onChangeConfig({ weighted_decay: !config.weighted_decay })}
+                className={`px-2.5 py-1 rounded text-xs font-mono font-semibold transition-colors ${
+                  config.weighted_decay
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {config.weighted_decay ? 'WEIGHTED OLS' : 'UNWEIGHTED'}
+              </button>
+            </div>
+            <p className="text-[10px] text-slate-500 mt-2 leading-tight">
+              {config.weighted_decay
+                ? 'Recent readings are exponentially weighted to respond faster to sudden surges'
+                : 'Standard Ordinary Least Squares giving equal weight across the sliding window'}
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

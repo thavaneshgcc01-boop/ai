@@ -13,6 +13,9 @@ export interface MonitorConfig {
   window_seconds: number;
   min_samples_for_forecast: number;
   lookahead_seconds: number;
+  hysteresis_count?: number;       // clear threshold offset (default: 1)
+  cooldown_seconds?: number;       // anti-flapping minimum hold (default: 30s)
+  weighted_decay?: boolean;        // whether to weight recent readings higher
 }
 
 export interface AlertEvent {
@@ -35,4 +38,60 @@ export interface RegressionDetails {
   den: number;
   hasEnoughSamples: boolean;
   slopeDirection: 'rising' | 'falling' | 'flat' | 'insufficient_data';
+}
+
+export type BenchmarkScenarioId =
+  | 'transient_microburst'
+  | 'gradual_capacity_creep'
+  | 'oscillating_sine_wave'
+  | 'cascading_surge';
+
+export interface BenchmarkScenario {
+  id: BenchmarkScenarioId;
+  name: string;
+  category: string;
+  description: string;
+  sampleIntervalSeconds: number;
+  readings: number[];
+  expectedBreach: boolean;
+  benchmarkGoal: string;
+}
+
+export interface StrategyBenchmarkResult {
+  strategyName: string;
+  alertsFired: number;
+  falsePositives: number;
+  falseNegatives: number;
+  leadTimeSeconds: number; // average advance warning before breach
+  alertFatigueReduction: number; // percentage
+  precision: number;
+  recall: number;
+  f1Score: number;
+}
+
+export interface BenchmarkRunReport {
+  scenarioId: BenchmarkScenarioId;
+  scenarioName: string;
+  totalSamples: number;
+  durationSeconds: number;
+  results: Record<'raw' | 'sustain_only' | 'dual_engine', StrategyBenchmarkResult>;
+}
+
+export type WebhookServiceType = 'slack' | 'pagerduty' | 'generic';
+
+export interface WebhookConfig {
+  service: WebhookServiceType;
+  endpointUrl: string;
+  channelName?: string;
+  routingKey?: string;
+  enabled: boolean;
+}
+
+export interface WebhookDispatchEvent {
+  id: string;
+  timestamp: number;
+  service: WebhookServiceType;
+  status: 'delivered' | 'pending' | 'simulated';
+  statusCode: number;
+  payload: Record<string, unknown>;
 }

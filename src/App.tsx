@@ -10,6 +10,8 @@ import { RegressionInspector } from './components/RegressionInspector';
 import { ParameterPanel } from './components/ParameterPanel';
 import { AlertLog } from './components/AlertLog';
 import { CodeExportModal } from './components/CodeExportModal';
+import { BenchmarkSuite } from './components/BenchmarkSuite';
+import { IntegrationPanel } from './components/IntegrationPanel';
 
 const DEFAULT_CONFIG: MonitorConfig = {
   threshold: 8,
@@ -17,6 +19,9 @@ const DEFAULT_CONFIG: MonitorConfig = {
   window_seconds: 300.0,
   min_samples_for_forecast: 4,
   lookahead_seconds: 180.0,
+  hysteresis_count: 1,
+  cooldown_seconds: 30,
+  weighted_decay: false,
 };
 
 export default function App() {
@@ -29,7 +34,7 @@ export default function App() {
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [simulationSpeed, setSimulationSpeed] = useState<number>(1);
   const [isCodeModalOpen, setIsCodeModalOpen] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'historical' | 'live' | 'combined'>('historical');
+  const [activeTab, setActiveTab] = useState<'historical' | 'live' | 'benchmarks' | 'integrations' | 'combined'>('historical');
 
   // Reference to QueueAlertMonitor instance
   const monitorRef = useRef<QueueAlertMonitor | null>(null);
@@ -240,6 +245,52 @@ export default function App() {
     handleChangeConfig(DEFAULT_CONFIG);
   };
 
+  // Export current history as CSV download
+  const handleExportCSV = () => {
+    if (!monitorRef.current) return;
+    const csvData = monitorRef.current.exportHistoryToCSV();
+    const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `queue-telemetry-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Export current history as JSON download
+  const handleExportJSON = () => {
+    if (!monitorRef.current) return;
+    const jsonData = monitorRef.current.exportHistoryToJSON();
+    const blob = new Blob([jsonData], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `queue-telemetry-${new Date().toISOString().slice(0, 10)}.json`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Import custom historical readings
+  const handleImportReadings = (imported: Reading[]) => {
+    if (imported.length === 0) return;
+    setIsSimulating(false);
+    const counts = imported.map(r => r.count);
+    const interval = imported.length > 1
+      ? Math.max(1, Math.round(imported[1].timestamp - imported[0].timestamp))
+      : 30;
+    loadSequence(counts, interval);
+  };
+
+  // Load benchmark scenario into live monitor workspace
+  const handleLoadBenchmarkScenario = (readings: number[], intervalSeconds: number) => {
+    setIsSimulating(false);
+    loadSequence(readings, intervalSeconds);
+    setActiveTab('live');
+  };
+
   // Live simulation ticker
   useEffect(() => {
     if (!isSimulating) return;
@@ -338,39 +389,67 @@ export default function App() {
           />
         )}
 
-        {/* Two-Column Midsection: Regression Inspector & Simulation Controls */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <RegressionInspector
-            regression={regressionDetails}
-            threshold={config.threshold}
-            sustainSeconds={config.sustain_seconds}
-            lookaheadSeconds={config.lookahead_seconds}
-            minSamples={config.min_samples_for_forecast}
-            currentCount={lastReading ? lastReading.count : 0}
-            breachDuration={breachDuration}
-            state={state}
+        {/* Tab 3: Automated Benchmark & Stress Suite (60% Milestone) */}
+        {(activeTab === 'benchmarks' || activeTab === 'combined') && (
+          <BenchmarkSuite
+            config={config}
+            onLoadScenarioToMonitor={handleLoadBenchmarkScenario}
           />
+        )}
 
-          <SimulationControls
-            onIngest={handleIngest}
-            onRunPreset={handleRunPreset}
-            isSimulating={isSimulating}
-            onToggleSimulate={() => setIsSimulating(prev => !prev)}
-            simulationSpeed={simulationSpeed}
-            onChangeSpeed={setSimulationSpeed}
-            currentCount={lastReading ? lastReading.count : 5}
+        {/* Tab 4: Webhook Integrations & Telemetry Portability (60% Milestone) */}
+        {(activeTab === 'integrations' || activeTab === 'combined') && (
+          <IntegrationPanel
+            currentState={state}
+            currentCount={lastReading ? lastReading.count : 0}
+            threshold={config.threshold}
+            forecastSeconds={regressionDetails.secondsToCross}
+            slope={regressionDetails.slope}
+            onExportCSV={handleExportCSV}
+            onExportJSON={handleExportJSON}
+            onImportReadings={handleImportReadings}
           />
-        </div>
+        )}
+
+        {/* Two-Column Midsection: Regression Inspector & Simulation Controls (visible on live, historical, combined) */}
+        {(activeTab === 'live' || activeTab === 'historical' || activeTab === 'combined') && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <RegressionInspector
+              regression={regressionDetails}
+              threshold={config.threshold}
+              sustainSeconds={config.sustain_seconds}
+              lookaheadSeconds={config.lookahead_seconds}
+              minSamples={config.min_samples_for_forecast}
+              currentCount={lastReading ? lastReading.count : 0}
+              breachDuration={breachDuration}
+              state={state}
+            />
+
+            <SimulationControls
+              onIngest={handleIngest}
+              onRunPreset={handleRunPreset}
+              isSimulating={isSimulating}
+              onToggleSimulate={() => setIsSimulating(prev => !prev)}
+              simulationSpeed={simulationSpeed}
+              onChangeSpeed={setSimulationSpeed}
+              currentCount={lastReading ? lastReading.count : 5}
+            />
+          </div>
+        )}
 
         {/* Configuration Parameter Sliders */}
-        <ParameterPanel
-          config={config}
-          onChangeConfig={handleChangeConfig}
-          onResetDefaults={handleResetDefaults}
-        />
+        {(activeTab === 'live' || activeTab === 'historical' || activeTab === 'combined') && (
+          <ParameterPanel
+            config={config}
+            onChangeConfig={handleChangeConfig}
+            onResetDefaults={handleResetDefaults}
+          />
+        )}
 
         {/* Real-time Alert Log Dispatch Stream */}
-        <AlertLog events={events} onClear={() => setEvents([])} />
+        {(activeTab === 'live' || activeTab === 'historical' || activeTab === 'combined') && (
+          <AlertLog events={events} onClear={() => setEvents([])} />
+        )}
       </main>
 
       {/* Code Export Modal */}

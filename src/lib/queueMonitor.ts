@@ -13,12 +13,16 @@ export class QueueAlertMonitor {
   window_seconds: number;
   min_samples_for_forecast: number;
   lookahead_seconds: number;
+  hysteresis_count: number;
+  cooldown_seconds: number;
+  weighted_decay: boolean;
   on_alert?: AlertCallback;
 
   private _history: Reading[] = [];
   private _state: AlertState = 'normal';
   private _breach_start: number | null = null;
   private _lastReading: Reading | null = null;
+  private _lastStateTransitionTime: number = 0;
 
   constructor(
     config: Partial<MonitorConfig> = {},
@@ -29,6 +33,9 @@ export class QueueAlertMonitor {
     this.window_seconds = config.window_seconds ?? 300.0;
     this.min_samples_for_forecast = config.min_samples_for_forecast ?? 4;
     this.lookahead_seconds = config.lookahead_seconds ?? 180.0;
+    this.hysteresis_count = config.hysteresis_count ?? 0;
+    this.cooldown_seconds = config.cooldown_seconds ?? 0;
+    this.weighted_decay = config.weighted_decay ?? false;
     this.on_alert = on_alert;
   }
 
@@ -43,14 +50,29 @@ export class QueueAlertMonitor {
     this._lastReading = reading;
     this._trim_history(ts);
 
-    const is_over = count > this.threshold;
+    // Evaluate breach condition considering hysteresis if currently in active breach
+    const clearThreshold = this.threshold - (this.hysteresis_count > 0 ? this.hysteresis_count : 0);
+    const is_over = this._state === 'active_breach' ? count > clearThreshold : count > this.threshold;
     const forecast = this._forecast_breach(ts);
 
-    const newState = this._resolve_state(is_over, ts, forecast);
+    const candidateState = this._resolve_state(is_over, ts, forecast);
+
+    // Apply anti-flapping cooldown logic:
+    // Transitions to a higher severity state (normal -> predicted -> active) happen immediately.
+    // De-escalations (active -> predicted/normal, predicted -> normal) must observe cooldown_seconds.
+    let newState = candidateState;
+    if (this.cooldown_seconds > 0 && this._state !== 'normal' && candidateState === 'normal') {
+      const timeSinceTransition = ts - this._lastStateTransitionTime;
+      if (this._lastStateTransitionTime > 0 && timeSinceTransition < this.cooldown_seconds) {
+        // Suppress premature de-escalation during cooldown window
+        newState = this._state;
+      }
+    }
 
     if (newState !== this._state) {
       const prevState = this._state;
       this._state = newState;
+      this._lastStateTransitionTime = ts;
       this._fire(newState, prevState, count, forecast);
     }
 
@@ -86,6 +108,7 @@ export class QueueAlertMonitor {
   /**
    * Fit a least-squares line to recent (time, count) points and return
    * seconds-until-threshold-crossing, or null if no crossing is projected.
+   * Supports both unweighted OLS and recency-weighted decay.
    */
   _forecast_breach(now: number): number | null {
     const pts = this._history;
@@ -98,22 +121,46 @@ export class QueueAlertMonitor {
     const ys = pts.map(p => p.count);
     const n = pts.length;
 
-    const mean_x = xs.reduce((acc, x) => acc + x, 0) / n;
-    const mean_y = ys.reduce((acc, y) => acc + y, 0) / n;
+    let slope = 0;
+    let intercept = 0;
 
-    let num = 0;
-    let den = 0;
-    for (let i = 0; i < n; i++) {
-      num += (xs[i] - mean_x) * (ys[i] - mean_y);
-      den += (xs[i] - mean_x) * (xs[i] - mean_x);
+    if (this.weighted_decay) {
+      // Exponential recency decay weights: w_i = exp(lambda * x_i) where x_i <= 0
+      const lambda = 2.0 / this.window_seconds; // half-life scaling
+      const ws = xs.map(x => Math.exp(lambda * x));
+      const sum_w = ws.reduce((acc, w) => acc + w, 0);
+      const mean_x = ws.reduce((acc, w, i) => acc + w * xs[i], 0) / sum_w;
+      const mean_y = ws.reduce((acc, w, i) => acc + w * ys[i], 0) / sum_w;
+
+      let num = 0;
+      let den = 0;
+      for (let i = 0; i < n; i++) {
+        num += ws[i] * (xs[i] - mean_x) * (ys[i] - mean_y);
+        den += ws[i] * (xs[i] - mean_x) * (xs[i] - mean_x);
+      }
+
+      if (den === 0) return null;
+      slope = num / den;
+      intercept = mean_y - slope * mean_x;
+    } else {
+      // Standard unweighted OLS regression
+      const mean_x = xs.reduce((acc, x) => acc + x, 0) / n;
+      const mean_y = ys.reduce((acc, y) => acc + y, 0) / n;
+
+      let num = 0;
+      let den = 0;
+      for (let i = 0; i < n; i++) {
+        num += (xs[i] - mean_x) * (ys[i] - mean_y);
+        den += (xs[i] - mean_x) * (xs[i] - mean_x);
+      }
+
+      if (den === 0) {
+        return null; // no variance in time or flat data
+      }
+
+      slope = num / den; // counts per second
+      intercept = mean_y - slope * mean_x;
     }
-
-    if (den === 0) {
-      return null; // no variance in time or flat data
-    }
-
-    const slope = num / den; // counts per second
-    const intercept = mean_y - slope * mean_x;
 
     const current_projected = intercept; // value at x=0 (now)
 
@@ -248,12 +295,16 @@ export class QueueAlertMonitor {
     if (config.window_seconds !== undefined) this.window_seconds = config.window_seconds;
     if (config.min_samples_for_forecast !== undefined) this.min_samples_for_forecast = config.min_samples_for_forecast;
     if (config.lookahead_seconds !== undefined) this.lookahead_seconds = config.lookahead_seconds;
+    if (config.hysteresis_count !== undefined) this.hysteresis_count = config.hysteresis_count;
+    if (config.cooldown_seconds !== undefined) this.cooldown_seconds = config.cooldown_seconds;
+    if (config.weighted_decay !== undefined) this.weighted_decay = config.weighted_decay;
 
     // If we have history, re-evaluate state with the new configuration
     if (this._lastReading) {
       const ts = this._lastReading.timestamp;
       this._trim_history(ts);
-      const is_over = this._lastReading.count > this.threshold;
+      const clearThreshold = this.threshold - (this.hysteresis_count > 0 ? this.hysteresis_count : 0);
+      const is_over = this._state === 'active_breach' ? this._lastReading.count > clearThreshold : this._lastReading.count > this.threshold;
       const forecast = this._forecast_breach(ts);
       const newState = this._resolve_state(is_over, ts, forecast);
       if (newState !== this._state) {
@@ -264,11 +315,38 @@ export class QueueAlertMonitor {
     }
   }
 
+  exportHistoryToCSV(): string {
+    const lines = ['timestamp_iso,timestamp_epoch,waiting_count'];
+    for (const r of this._history) {
+      const iso = new Date(r.timestamp * 1000).toISOString();
+      lines.push(`${iso},${r.timestamp},${r.count}`);
+    }
+    return lines.join('\n');
+  }
+
+  exportHistoryToJSON(): string {
+    return JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      config: {
+        threshold: this.threshold,
+        sustain_seconds: this.sustain_seconds,
+        window_seconds: this.window_seconds,
+        min_samples_for_forecast: this.min_samples_for_forecast,
+        lookahead_seconds: this.lookahead_seconds,
+        hysteresis_count: this.hysteresis_count,
+        cooldown_seconds: this.cooldown_seconds,
+        weighted_decay: this.weighted_decay,
+      },
+      readings: this._history,
+    }, null, 2);
+  }
+
   reset(): void {
     this._history = [];
     this._state = 'normal';
     this._breach_start = null;
     this._lastReading = null;
+    this._lastStateTransitionTime = 0;
   }
 }
 
