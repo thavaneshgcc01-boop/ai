@@ -12,6 +12,9 @@ import { AlertLog } from './components/AlertLog';
 import { CodeExportModal } from './components/CodeExportModal';
 import { BenchmarkSuite } from './components/BenchmarkSuite';
 import { IntegrationPanel } from './components/IntegrationPanel';
+import { StudentPhaseReportModal } from './components/StudentPhaseReportModal';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { TestRunnerPanel } from './components/TestRunnerPanel';
 
 const DEFAULT_CONFIG: MonitorConfig = {
   threshold: 8,
@@ -34,7 +37,8 @@ export default function App() {
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [simulationSpeed, setSimulationSpeed] = useState<number>(1);
   const [isCodeModalOpen, setIsCodeModalOpen] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'historical' | 'live' | 'benchmarks' | 'integrations' | 'combined'>('historical');
+  const [isPhaseReportOpen, setIsPhaseReportOpen] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<'historical' | 'live' | 'benchmarks' | 'integrations' | 'tests' | 'combined'>('historical');
 
   // Reference to QueueAlertMonitor instance
   const monitorRef = useRef<QueueAlertMonitor | null>(null);
@@ -344,6 +348,7 @@ export default function App() {
         state={state}
         onReset={handleReset}
         onOpenCode={() => setIsCodeModalOpen(true)}
+        onOpenPhaseReport={() => setIsPhaseReportOpen(true)}
         isSimulating={isSimulating}
         onToggleSimulate={() => setIsSimulating(prev => !prev)}
         sampleCount={fullHistory.length}
@@ -367,48 +372,63 @@ export default function App() {
 
         {/* Tab 1: Historical Queue Visualization */}
         {(activeTab === 'historical' || activeTab === 'combined') && (
-          <HistoricalQueueChart
-            fullHistory={fullHistory}
-            events={events}
-            threshold={config.threshold}
-            onGenerateSampleHistory={handleGenerateSampleHistory}
-          />
+          <ErrorBoundary fallbackTitle="Historical Queue Visualizer Isolated">
+            <HistoricalQueueChart
+              fullHistory={fullHistory}
+              events={events}
+              threshold={config.threshold}
+              onGenerateSampleHistory={handleGenerateSampleHistory}
+            />
+          </ErrorBoundary>
         )}
 
         {/* Tab 2: Live Trajectory & Linear Regression Horizon */}
         {(activeTab === 'live' || activeTab === 'combined') && (
-          <QueueChart
-            history={history}
-            threshold={config.threshold}
-            sustainSeconds={config.sustain_seconds}
-            windowSeconds={config.window_seconds}
-            lookaheadSeconds={config.lookahead_seconds}
-            state={state}
-            breachStart={breachStart}
-            regression={regressionDetails}
-          />
+          <ErrorBoundary fallbackTitle="Live Trajectory Monitor Isolated">
+            <QueueChart
+              history={history}
+              threshold={config.threshold}
+              sustainSeconds={config.sustain_seconds}
+              windowSeconds={config.window_seconds}
+              lookaheadSeconds={config.lookahead_seconds}
+              state={state}
+              breachStart={breachStart}
+              regression={regressionDetails}
+            />
+          </ErrorBoundary>
         )}
 
         {/* Tab 3: Automated Benchmark & Stress Suite (60% Milestone) */}
         {(activeTab === 'benchmarks' || activeTab === 'combined') && (
-          <BenchmarkSuite
-            config={config}
-            onLoadScenarioToMonitor={handleLoadBenchmarkScenario}
-          />
+          <ErrorBoundary fallbackTitle="Stress Benchmark Engine Isolated">
+            <BenchmarkSuite
+              config={config}
+              onLoadScenarioToMonitor={handleLoadBenchmarkScenario}
+            />
+          </ErrorBoundary>
         )}
 
         {/* Tab 4: Webhook Integrations & Telemetry Portability (60% Milestone) */}
         {(activeTab === 'integrations' || activeTab === 'combined') && (
-          <IntegrationPanel
-            currentState={state}
-            currentCount={lastReading ? lastReading.count : 0}
-            threshold={config.threshold}
-            forecastSeconds={regressionDetails.secondsToCross}
-            slope={regressionDetails.slope}
-            onExportCSV={handleExportCSV}
-            onExportJSON={handleExportJSON}
-            onImportReadings={handleImportReadings}
-          />
+          <ErrorBoundary fallbackTitle="Webhook Dispatcher Subsystem Isolated">
+            <IntegrationPanel
+              currentState={state}
+              currentCount={lastReading ? lastReading.count : 0}
+              threshold={config.threshold}
+              forecastSeconds={regressionDetails.secondsToCross}
+              slope={regressionDetails.slope}
+              onExportCSV={handleExportCSV}
+              onExportJSON={handleExportJSON}
+              onImportReadings={handleImportReadings}
+            />
+          </ErrorBoundary>
+        )}
+
+        {/* Tab 5: Automated Unit Testing & Resilience Suite (100% Full Project Completion) */}
+        {(activeTab === 'tests' || activeTab === 'combined') && (
+          <ErrorBoundary fallbackTitle="Unit Testing Harness Isolated">
+            <TestRunnerPanel />
+          </ErrorBoundary>
         )}
 
         {/* Two-Column Midsection: Regression Inspector & Simulation Controls (visible on live, historical, combined) */}
@@ -457,6 +477,12 @@ export default function App() {
         isOpen={isCodeModalOpen}
         onClose={() => setIsCodeModalOpen(false)}
         config={config}
+      />
+
+      {/* Student Phase Report Modal */}
+      <StudentPhaseReportModal
+        isOpen={isPhaseReportOpen}
+        onClose={() => setIsPhaseReportOpen(false)}
       />
     </div>
   );

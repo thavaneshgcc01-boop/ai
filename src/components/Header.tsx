@@ -1,22 +1,24 @@
 import React from 'react';
-import { Activity, Bell, Code, RotateCcw, Play, Pause, Zap, History, Layers } from 'lucide-react';
+import { Activity, Bell, Code, RotateCcw, Play, Pause, Zap, History, Layers, FileText, ShieldCheck } from 'lucide-react';
 import { AlertState } from '../types';
 
 interface HeaderProps {
   state: AlertState;
   onReset: () => void;
   onOpenCode: () => void;
+  onOpenPhaseReport?: () => void;
   isSimulating: boolean;
   onToggleSimulate: () => void;
   sampleCount: number;
-  activeTab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'combined';
-  onSelectTab: (tab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'combined') => void;
+  activeTab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'tests' | 'combined';
+  onSelectTab: (tab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'tests' | 'combined') => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   state,
   onReset,
   onOpenCode,
+  onOpenPhaseReport,
   isSimulating,
   onToggleSimulate,
   sampleCount,
@@ -105,6 +107,21 @@ export const Header: React.FC<HeaderProps> = ({
             <span>Code</span>
           </button>
 
+          {onOpenPhaseReport && (
+            <button
+              id="student-phase-report-btn"
+              onClick={onOpenPhaseReport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white border border-emerald-500 hover:bg-emerald-500 transition-all shadow-md ring-2 ring-emerald-400/40 hover:ring-emerald-400"
+              title="Click to write & submit your Student Phase Report"
+            >
+              <FileText className="w-3.5 h-3.5 text-white" />
+              <span>Student Phase Report</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-700/90 text-emerald-100 font-bold tracking-wide">
+                Write & Submit
+              </span>
+            </button>
+          )}
+
           <button
             id="reset-monitor-btn"
             onClick={onReset}
@@ -168,6 +185,19 @@ export const Header: React.FC<HeaderProps> = ({
             <Bell className="w-3.5 h-3.5 text-emerald-400" />
             <span>Webhooks & Traces</span>
             <span className="text-[10px] px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-mono">60%</span>
+          </button>
+
+          <button
+            onClick={() => onSelectTab('tests')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium whitespace-nowrap transition-all ${
+              activeTab === 'tests'
+                ? 'bg-indigo-600 text-white shadow-sm font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Unit Tests & Resilience</span>
+            <span className="text-[10px] px-1 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-mono">100%</span>
           </button>
 
           <button

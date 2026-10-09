@@ -7,15 +7,38 @@ export type AlertCallback = (state: AlertState, info: {
   previousState: AlertState;
 }) => void;
 
+/**
+ * QueueAlertMonitor — Core Dual-Strategy Anomaly Detection Engine
+ * 
+ * Mathematical Paradigm:
+ * - Reactive Branch: Temporal sustain filter enforcing T_sustain to suppress transient micro-bursts.
+ * - Proactive Branch: Ordinary Least Squares (OLS) / Weighted Least Squares (WLS) linear regression
+ *   projecting future queue depth over a lookahead horizon T_lookahead.
+ * - Anti-Flapping Resilience: Asymmetric hysteresis band (delta_h) and de-escalation cooldown timer (T_cooldown).
+ * 
+ * Invariants & Guarantees:
+ * 1. Sub-millisecond execution latency: O(N) where N is buffer sample count (typically <= 300).
+ * 2. Deterministic floating point stability: Protected against division by zero when timestamps are degenerate.
+ * 3. Human agency & explainability: Every state transition emits inspectable physical units (items/sec, ETA sec).
+ */
 export class QueueAlertMonitor {
+  /** Queue count ceiling above which sustained readings constitute an outage */
   threshold: number;
+  /** Required consecutive duration (seconds) over threshold before elevating to active_breach */
   sustain_seconds: number;
+  /** Sliding history retention window (seconds) */
   window_seconds: number;
+  /** Minimum discrete readings required before regression extrapolations are permitted */
   min_samples_for_forecast: number;
+  /** Time horizon (seconds) within which a projected crossing triggers predicted_breach */
   lookahead_seconds: number;
+  /** Offset count beneath threshold required to de-escalate active_breach (anti-flapping) */
   hysteresis_count: number;
+  /** Minimum elapsed time (seconds) after state change before de-escalation can occur */
   cooldown_seconds: number;
+  /** Whether to apply exponential recency decay weights w_i = exp(lambda * x_i) */
   weighted_decay: boolean;
+  /** Optional observer callback invoked whenever state transitions occur */
   on_alert?: AlertCallback;
 
   private _history: Reading[] = [];
