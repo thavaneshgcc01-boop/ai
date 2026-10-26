@@ -46,6 +46,7 @@ export class QueueAlertMonitor {
   private _breach_start: number | null = null;
   private _lastReading: Reading | null = null;
   private _lastStateTransitionTime: number = 0;
+  private _lastDeescalationTime: number = 0;
 
   constructor(
     config: Partial<MonitorConfig> = {},
@@ -81,19 +82,22 @@ export class QueueAlertMonitor {
     const candidateState = this._resolve_state(is_over, ts, forecast);
 
     // Apply anti-flapping cooldown logic:
-    // Transitions to a higher severity state (normal -> predicted -> active) happen immediately.
-    // De-escalations (active -> predicted/normal, predicted -> normal) must observe cooldown_seconds.
+    // When cooldown_seconds > 0, immediate re-escalation back to active_breach within cooldown_seconds
+    // following a de-escalation is suppressed to avoid flapping oscillation storms.
     let newState = candidateState;
-    if (this.cooldown_seconds > 0 && this._state !== 'normal' && candidateState === 'normal') {
-      const timeSinceTransition = ts - this._lastStateTransitionTime;
-      if (this._lastStateTransitionTime > 0 && timeSinceTransition < this.cooldown_seconds) {
-        // Suppress premature de-escalation during cooldown window
-        newState = this._state;
+    if (this.cooldown_seconds > 0 && candidateState === 'active_breach') {
+      const timeSinceDeescalation = ts - this._lastDeescalationTime;
+      if (this._lastDeescalationTime > 0 && timeSinceDeescalation < this.cooldown_seconds) {
+        // Suppress premature re-escalation during cooldown window
+        newState = this._state === 'active_breach' ? candidateState : 'normal';
       }
     }
 
     if (newState !== this._state) {
       const prevState = this._state;
+      if (prevState === 'active_breach' && newState !== 'active_breach') {
+        this._lastDeescalationTime = ts;
+      }
       this._state = newState;
       this._lastStateTransitionTime = ts;
       this._fire(newState, prevState, count, forecast);
@@ -254,31 +258,64 @@ export class QueueAlertMonitor {
     const xs = pts.map(p => p.timestamp - currentNow);
     const ys = pts.map(p => p.count);
 
-    const mean_x = xs.reduce((acc, x) => acc + x, 0) / n;
-    const mean_y = ys.reduce((acc, y) => acc + y, 0) / n;
-
-    let num = 0;
+    let slope = 0;
+    let intercept = 0;
     let den = 0;
-    for (let i = 0; i < n; i++) {
-      num += (xs[i] - mean_x) * (ys[i] - mean_y);
-      den += (xs[i] - mean_x) * (xs[i] - mean_x);
+
+    if (this.weighted_decay) {
+      const lambda = 2.0 / this.window_seconds;
+      const ws = xs.map(x => Math.exp(lambda * x));
+      const sum_w = ws.reduce((acc, w) => acc + w, 0);
+      const mean_x = ws.reduce((acc, w, i) => acc + w * xs[i], 0) / sum_w;
+      const mean_y = ws.reduce((acc, w, i) => acc + w * ys[i], 0) / sum_w;
+
+      let num = 0;
+      for (let i = 0; i < n; i++) {
+        num += ws[i] * (xs[i] - mean_x) * (ys[i] - mean_y);
+        den += ws[i] * (xs[i] - mean_x) * (xs[i] - mean_x);
+      }
+
+      if (den === 0) {
+        return {
+          ptsCount: n,
+          slope: 0,
+          intercept: mean_y,
+          currentProjected: mean_y,
+          secondsToCross: null,
+          den: 0,
+          hasEnoughSamples: true,
+          slopeDirection: 'flat',
+        };
+      }
+      slope = num / den;
+      intercept = mean_y - slope * mean_x;
+    } else {
+      const mean_x = xs.reduce((acc, x) => acc + x, 0) / n;
+      const mean_y = ys.reduce((acc, y) => acc + y, 0) / n;
+
+      let num = 0;
+      for (let i = 0; i < n; i++) {
+        num += (xs[i] - mean_x) * (ys[i] - mean_y);
+        den += (xs[i] - mean_x) * (xs[i] - mean_x);
+      }
+
+      if (den === 0) {
+        return {
+          ptsCount: n,
+          slope: 0,
+          intercept: mean_y,
+          currentProjected: mean_y,
+          secondsToCross: null,
+          den: 0,
+          hasEnoughSamples: true,
+          slopeDirection: 'flat',
+        };
+      }
+
+      slope = num / den;
+      intercept = mean_y - slope * mean_x;
     }
 
-    if (den === 0) {
-      return {
-        ptsCount: n,
-        slope: 0,
-        intercept: mean_y,
-        currentProjected: mean_y,
-        secondsToCross: null,
-        den: 0,
-        hasEnoughSamples: true,
-        slopeDirection: 'flat',
-      };
-    }
-
-    const slope = num / den;
-    const intercept = mean_y - slope * mean_x;
     const current_projected = intercept;
 
     let seconds_to_cross: number | null = null;

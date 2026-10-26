@@ -42,7 +42,7 @@ export const TestRunnerPanel: React.FC = () => {
     executeTests();
   }, []);
 
-  const categories = ['all', 'OLS Regression', 'Sustain Duration', 'Hysteresis & Cooldown', 'Integrations', 'Error Boundaries'];
+  const categories = ['all', 'OLS Regression', 'Sustain Duration', 'Hysteresis & Cooldown', 'Integrations', 'Error Boundaries', 'Moving Average Stability', 'Breach Performance Analytics', 'Severity Tiers', 'Incident Spike Correlation', 'Anomaly Detection'];
 
   const filteredResults = report?.results.filter((test) =>
     selectedCategory === 'all' ? true : test.category === selectedCategory

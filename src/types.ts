@@ -1,5 +1,7 @@
 export type AlertState = 'normal' | 'predicted_breach' | 'active_breach';
 
+export type SeverityTier = 'low' | 'medium' | 'high' | 'critical';
+
 export interface Reading {
   timestamp: number; // epoch in seconds
   count: number;
@@ -95,3 +97,40 @@ export interface WebhookDispatchEvent {
   statusCode: number;
   payload: Record<string, unknown>;
 }
+
+export type StabilityTrendStatus = 'improving' | 'degrading' | 'stable' | 'insufficient_data';
+
+export interface MonitoringSession {
+  id: string;
+  sessionNumber: number;
+  name: string;
+  timestamp: number;
+  durationSeconds: number;
+  totalSamples: number;
+  activeBreaches: number;
+  predictedBreaches: number;
+  totalAlerts: number;
+  alertFrequencyPerMin: number;
+  maxQueueDepth: number;
+  avgQueueDepth: number;
+  environmentTag?: string;
+  notes?: string;
+}
+
+export interface SessionMovingAveragePoint {
+  sessionId: string;
+  sessionNumber: number;
+  sessionName: string;
+  timestamp: number;
+  totalAlerts: number;
+  activeBreaches: number;
+  predictedBreaches: number;
+  alertFrequencyPerMin: number;
+  movingAverage: number;
+  windowSize: number;
+  trendStatus: StabilityTrendStatus;
+  percentageChange: number;
+  variance: number;
+  stabilityScore: number;
+}
+

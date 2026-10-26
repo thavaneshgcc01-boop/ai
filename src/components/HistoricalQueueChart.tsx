@@ -20,6 +20,10 @@ import {
   TrendingUp,
   BarChart3,
   SlidersHorizontal,
+  Flame,
+  Zap,
+  Activity,
+  ArrowRight,
 } from 'lucide-react';
 
 interface HistoricalQueueChartProps {
@@ -409,6 +413,22 @@ export const HistoricalQueueChart: React.FC<HistoricalQueueChartProps> = ({
               <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.14" />
               <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.01" />
             </linearGradient>
+
+            {/* Incident drop line gradient for active breach */}
+            <linearGradient id="activeBreachLineGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.9" />
+              <stop offset="70%" stopColor="#e11d48" stopOpacity="0.6" />
+              <stop offset="100%" stopColor="#f43f5e" stopOpacity="0.2" />
+            </linearGradient>
+
+            {/* Glowing neon aura filter for active breach markers */}
+            <filter id="activeBreachGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="3" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
           </defs>
 
           {/* Grid lines (horizontal) */}
@@ -561,46 +581,70 @@ export const HistoricalQueueChart: React.FC<HistoricalQueueChartProps> = ({
                 {/* Vertical pin line dropping down to time axis */}
                 <line
                   x1={x}
-                  y1={padding.top + 10}
+                  y1={padding.top + 8}
                   x2={x}
                   y2={height - padding.bottom}
-                  stroke={isActive ? '#f43f5e' : '#f59e0b'}
-                  strokeWidth={isSelected ? '2' : '1.5'}
-                  strokeDasharray="2 2"
-                  strokeOpacity={isSelected ? '1' : '0.7'}
+                  stroke={isActive ? 'url(#activeBreachLineGrad)' : '#f59e0b'}
+                  strokeWidth={isActive ? (isSelected ? '2.5' : '2') : (isSelected ? '2' : '1.5')}
+                  strokeDasharray={isActive ? (isSelected ? undefined : '3 2') : '2 2'}
+                  strokeOpacity={isSelected ? '1' : '0.85'}
                 />
 
-                {/* Animated pulse ring for active breach markers */}
+                {/* Animated pulse halo rings for active breach incidents */}
                 {isActive && (
-                  <circle
-                    cx={x}
-                    cy={padding.top + 14}
-                    r={isSelected ? 14 : 10}
-                    fill="#f43f5e"
-                    fillOpacity="0.3"
-                    className="animate-ping"
-                  />
+                  <>
+                    <circle
+                      cx={x}
+                      cy={padding.top + 14}
+                      r={isSelected ? 18 : 13}
+                      fill="#f43f5e"
+                      fillOpacity="0.25"
+                      className="animate-ping"
+                    />
+                    <circle
+                      cx={x}
+                      cy={padding.top + 14}
+                      r={isSelected ? 14 : 10}
+                      fill="#e11d48"
+                      fillOpacity="0.3"
+                    />
+                  </>
                 )}
 
                 {/* Marker Flag Pin at top */}
                 <g transform={`translate(${x}, ${padding.top + 14})`}>
                   {isActive ? (
-                    // Octagon / Badge for Active Breach
-                    <g>
+                    // Octagonal Badge for Active Breach Incident
+                    <g filter="url(#activeBreachGlow)">
+                      {/* Outer boundary hexagon/octagon badge */}
                       <rect
-                        x="-10"
-                        y="-10"
-                        width="20"
-                        height="20"
-                        rx="5"
-                        fill="#e11d48"
-                        stroke="#ffe4e6"
-                        strokeWidth="1.5"
-                        filter="drop-shadow(0 2px 4px rgba(0,0,0,0.5))"
+                        x="-12"
+                        y="-12"
+                        width="24"
+                        height="24"
+                        rx="6"
+                        fill="#be123c"
+                        stroke="#fecdd3"
+                        strokeWidth={isSelected ? '2' : '1.5'}
+                        filter="drop-shadow(0 3px 6px rgba(0,0,0,0.6))"
                       />
-                      {/* Exclamation or Octagon symbol */}
-                      <circle cx="0" cy="-2" r="1.5" fill="#ffffff" />
-                      <rect x="-1" y="2" width="2" height="2" rx="0.5" fill="#ffffff" />
+                      {/* Octagon inner core with contrast border */}
+                      <rect
+                        x="-8"
+                        y="-8"
+                        width="16"
+                        height="16"
+                        rx="3.5"
+                        fill="#e11d48"
+                      />
+                      {/* Distinctive Alert Flame/Lightning Icon inside */}
+                      <path
+                        d="M -3 3 L 1 -5 L 0 -1 L 3 -1 L -1 5 L 0 1 Z"
+                        fill="#ffffff"
+                        stroke="#ffffff"
+                        strokeWidth="0.5"
+                        strokeLinejoin="round"
+                      />
                     </g>
                   ) : (
                     // Diamond / Triangle for Predicted Breach
@@ -628,14 +672,14 @@ export const HistoricalQueueChart: React.FC<HistoricalQueueChartProps> = ({
                   {/* Marker Label Badge */}
                   <g transform="translate(0, -18)">
                     <rect
-                      x={isActive ? -34 : -38}
+                      x={isActive ? -36 : -38}
                       y="-12"
-                      width={isActive ? 68 : 76}
+                      width={isActive ? 72 : 76}
                       height="15"
-                      rx="3"
-                      fill={isActive ? '#881337' : '#78350f'}
+                      rx="3.5"
+                      fill={isActive ? (isSelected ? '#9f1239' : '#881337') : '#78350f'}
                       stroke={isActive ? '#fda4af' : '#fde68a'}
-                      strokeWidth="0.75"
+                      strokeWidth={isActive && isSelected ? '1.25' : '0.8'}
                     />
                     <text
                       x="0"
@@ -646,20 +690,48 @@ export const HistoricalQueueChart: React.FC<HistoricalQueueChartProps> = ({
                       fontWeight="bold"
                       textAnchor="middle"
                     >
-                      {isActive ? 'BREACH' : 'PREDICTED'}
+                      {isActive ? '⚡ BREACH' : 'PREDICTED'}
                     </text>
                   </g>
                 </g>
 
-                {/* Point on line marker */}
-                <circle
-                  cx={x}
-                  cy={y}
-                  r={isSelected ? 6 : 4.5}
-                  fill={isActive ? '#f43f5e' : '#f59e0b'}
-                  stroke="#ffffff"
-                  strokeWidth="1.5"
-                />
+                {/* Point on line marker - Target Spike Anchor */}
+                {isActive ? (
+                  <g>
+                    {/* Concentric aura ring around data point spike */}
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={isSelected ? 10 : 7}
+                      fill="#e11d48"
+                      fillOpacity="0.35"
+                    />
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={isSelected ? 6.5 : 5}
+                      fill="#f43f5e"
+                      stroke="#ffffff"
+                      strokeWidth="2"
+                    />
+                    {/* Center high-contrast bullseye dot */}
+                    <circle
+                      cx={x}
+                      cy={y}
+                      r={1.75}
+                      fill="#ffffff"
+                    />
+                  </g>
+                ) : (
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={isSelected ? 6 : 4.5}
+                    fill="#f59e0b"
+                    stroke="#ffffff"
+                    strokeWidth="1.5"
+                  />
+                )}
               </g>
             );
           })}
@@ -668,56 +740,179 @@ export const HistoricalQueueChart: React.FC<HistoricalQueueChartProps> = ({
           {hoveredData && (
             <g
               transform={`translate(${Math.min(
-                width - padding.right - 90,
-                Math.max(padding.left + 90, hoveredData.x)
-              )}, ${Math.max(padding.top + 30, hoveredData.y - 45)})`}
+                width - padding.right - 105,
+                Math.max(padding.left + 105, hoveredData.x)
+              )}, ${Math.max(padding.top + 34, hoveredData.y - 56)})`}
             >
-              <rect
-                x="-85"
-                y="-32"
-                width="170"
-                height={hoveredData.event ? '48' : '36'}
-                rx="6"
-                fill="#020617"
-                stroke={hoveredData.event ? (hoveredData.event.state === 'active_breach' ? '#f43f5e' : '#f59e0b') : '#475569'}
-                strokeWidth="1.2"
-                filter="drop-shadow(0 8px 12px rgba(0,0,0,0.6))"
-              />
-              <text
-                x="0"
-                y="-17"
-                fill="#f8fafc"
-                fontSize="10"
-                fontFamily="monospace"
-                fontWeight="bold"
-                textAnchor="middle"
-              >
-                Queue: {hoveredData.count} items {hoveredData.count > threshold ? `(>${threshold})` : ''}
-              </text>
-              <text
-                x="0"
-                y="-5"
-                fill="#94a3b8"
-                fontSize="9"
-                fontFamily="monospace"
-                textAnchor="middle"
-              >
-                Time: {new Date(hoveredData.timestamp * 1000).toLocaleTimeString()}
-              </text>
+              {hoveredData.event && hoveredData.event.state === 'active_breach' ? (
+                /* Enhanced Active Breach Incident Tooltip */
+                <g>
+                  <rect
+                    x="-100"
+                    y="-44"
+                    width="200"
+                    height="70"
+                    rx="7"
+                    fill="#030712"
+                    stroke="#f43f5e"
+                    strokeWidth="1.6"
+                    filter="drop-shadow(0 10px 18px rgba(225, 29, 72, 0.4))"
+                  />
+                  {/* Incident Header Badge */}
+                  <rect
+                    x="-92"
+                    y="-38"
+                    width="184"
+                    height="16"
+                    rx="3"
+                    fill="#881337"
+                    stroke="#fda4af"
+                    strokeWidth="0.6"
+                  />
+                  <text
+                    x="0"
+                    y="-27"
+                    fill="#ffe4e6"
+                    fontSize="9.5"
+                    fontFamily="monospace"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    🚨 ACTIVE BREACH INCIDENT
+                  </text>
 
-              {hoveredData.event && (
-                <text
-                  x="0"
-                  y="9"
-                  fill={hoveredData.event.state === 'active_breach' ? '#fda4af' : '#fde68a'}
-                  fontSize="9"
-                  fontFamily="monospace"
-                  fontWeight="bold"
-                  textAnchor="middle"
-                >
-                  ⚡ Trigger: {hoveredData.event.state.toUpperCase().replace('_', ' ')}
-                  {hoveredData.event.forecast_seconds !== null && ` (~${Math.round(hoveredData.event.forecast_seconds)}s)`}
-                </text>
+                  {/* Queue Depth & Severity Delta */}
+                  <text
+                    x="0"
+                    y="-11"
+                    fill="#ffffff"
+                    fontSize="10.5"
+                    fontFamily="monospace"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    Queue: {hoveredData.count} items ({hoveredData.count > threshold ? `+${hoveredData.count - threshold}` : '0'} over {threshold})
+                  </text>
+
+                  {/* Impact Timestamp */}
+                  <text
+                    x="0"
+                    y="3"
+                    fill="#cbd5e1"
+                    fontSize="9"
+                    fontFamily="monospace"
+                    textAnchor="middle"
+                  >
+                    Timestamp: {new Date(hoveredData.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  </text>
+
+                  {/* Action Guidance */}
+                  <text
+                    x="0"
+                    y="17"
+                    fill="#fda4af"
+                    fontSize="8.5"
+                    fontFamily="monospace"
+                    textAnchor="middle"
+                  >
+                    Click marker for incident RCA drilldown
+                  </text>
+                </g>
+              ) : hoveredData.event && hoveredData.event.state === 'predicted_breach' ? (
+                /* Predicted Breach Tooltip */
+                <g>
+                  <rect
+                    x="-92"
+                    y="-36"
+                    width="184"
+                    height="56"
+                    rx="6"
+                    fill="#030712"
+                    stroke="#f59e0b"
+                    strokeWidth="1.4"
+                    filter="drop-shadow(0 8px 14px rgba(217, 119, 6, 0.35))"
+                  />
+                  <text
+                    x="0"
+                    y="-20"
+                    fill="#fef3c7"
+                    fontSize="9.5"
+                    fontFamily="monospace"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    ⚠️ PREDICTED BREACH TRIGGER
+                  </text>
+                  <text
+                    x="0"
+                    y="-7"
+                    fill="#ffffff"
+                    fontSize="10"
+                    fontFamily="monospace"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    Queue: {hoveredData.count} items (limit: {threshold})
+                  </text>
+                  <text
+                    x="0"
+                    y="5"
+                    fill="#fde68a"
+                    fontSize="9"
+                    fontFamily="monospace"
+                    textAnchor="middle"
+                  >
+                    {hoveredData.event.forecast_seconds !== null
+                      ? `Crosses threshold in ~${Math.round(hoveredData.event.forecast_seconds)}s`
+                      : `Rising trajectory detected`}
+                  </text>
+                  <text
+                    x="0"
+                    y="15"
+                    fill="#94a3b8"
+                    fontSize="8"
+                    fontFamily="monospace"
+                    textAnchor="middle"
+                  >
+                    {new Date(hoveredData.timestamp * 1000).toLocaleTimeString()}
+                  </text>
+                </g>
+              ) : (
+                /* Standard Data Point Tooltip */
+                <g>
+                  <rect
+                    x="-85"
+                    y="-30"
+                    width="170"
+                    height="40"
+                    rx="6"
+                    fill="#020617"
+                    stroke="#475569"
+                    strokeWidth="1.2"
+                    filter="drop-shadow(0 8px 12px rgba(0,0,0,0.6))"
+                  />
+                  <text
+                    x="0"
+                    y="-15"
+                    fill="#f8fafc"
+                    fontSize="10"
+                    fontFamily="monospace"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    Queue: {hoveredData.count} items {hoveredData.count > threshold ? `(>${threshold})` : ''}
+                  </text>
+                  <text
+                    x="0"
+                    y="-2"
+                    fill="#94a3b8"
+                    fontSize="9"
+                    fontFamily="monospace"
+                    textAnchor="middle"
+                  >
+                    Time: {new Date(hoveredData.timestamp * 1000).toLocaleTimeString()}
+                  </text>
+                </g>
               )}
             </g>
           )}
@@ -769,35 +964,51 @@ export const HistoricalQueueChart: React.FC<HistoricalQueueChartProps> = ({
       {selectedEvent && (
         <div className={`p-4 rounded-xl border transition-all ${
           selectedEvent.state === 'active_breach'
-            ? 'bg-rose-950/30 border-rose-700/50 text-rose-200'
+            ? 'bg-rose-950/40 border-rose-600/70 text-rose-200 shadow-lg shadow-rose-950/30'
             : 'bg-amber-950/30 border-amber-700/50 text-amber-200'
         }`}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className={`p-2 rounded-lg ${
-                selectedEvent.state === 'active_breach' ? 'bg-rose-500/20 text-rose-400' : 'bg-amber-500/20 text-amber-400'
+              <div className={`p-2.5 rounded-lg ${
+                selectedEvent.state === 'active_breach'
+                  ? 'bg-rose-500/25 text-rose-300 border border-rose-500/40'
+                  : 'bg-amber-500/20 text-amber-400'
               }`}>
                 {selectedEvent.state === 'active_breach' ? (
-                  <AlertOctagon className="w-5 h-5" />
+                  <AlertOctagon className="w-5 h-5 text-rose-400 animate-pulse" />
                 ) : (
                   <AlertTriangle className="w-5 h-5" />
                 )}
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-bold uppercase tracking-wider font-mono">
-                    Marker Selected: {selectedEvent.state.replace('_', ' ')}
+                  <span className={`text-xs font-bold uppercase tracking-wider font-mono px-2 py-0.5 rounded ${
+                    selectedEvent.state === 'active_breach'
+                      ? 'bg-rose-900/60 text-rose-200 border border-rose-700/50'
+                      : 'bg-amber-900/60 text-amber-200'
+                  }`}>
+                    {selectedEvent.state === 'active_breach' ? '🚨 ACTIVE BREACH INCIDENT IMPACT' : `Marker Selected: ${selectedEvent.state.replace('_', ' ')}`}
                   </span>
                   <span className="text-[11px] font-mono text-slate-300 bg-slate-900/80 px-2 py-0.5 rounded border border-slate-700">
                     Timestamp: {new Date(selectedEvent.timestamp * 1000).toLocaleString()}
                   </span>
+                  {selectedEvent.state === 'active_breach' && (
+                    <span className="text-[10px] font-mono font-semibold text-rose-300 bg-rose-950/80 px-2 py-0.5 rounded border border-rose-800/80">
+                      Spike Exceeded Threshold by +{Math.max(0, selectedEvent.count - selectedEvent.threshold)} items
+                    </span>
+                  )}
                 </div>
-                <p className="text-xs text-slate-300 mt-1 font-mono">
+                <p className="text-xs text-slate-200 mt-1.5 font-mono">
                   {selectedEvent.message}
                 </p>
-                <div className="flex items-center gap-4 mt-2 text-xs font-mono text-slate-400">
+                <div className="flex items-center gap-4 mt-2 text-xs font-mono text-slate-400 flex-wrap">
                   <span>Reading: <strong className="text-white">{selectedEvent.count}</strong> items</span>
-                  <span>Threshold: <strong className="text-white">{selectedEvent.threshold}</strong></span>
+                  <span>Threshold Limit: <strong className="text-white">{selectedEvent.threshold}</strong></span>
+                  {selectedEvent.state === 'active_breach' && (
+                    <span className="text-rose-300">
+                      Impact: <strong className="text-rose-200 font-semibold">{Math.round((selectedEvent.count / selectedEvent.threshold) * 100)}% of limit</strong>
+                    </span>
+                  )}
                   {selectedEvent.forecast_seconds !== null && (
                     <span>Forecast to cross: <strong className="text-amber-300">~{Math.round(selectedEvent.forecast_seconds)}s</strong></span>
                   )}
@@ -807,7 +1018,7 @@ export const HistoricalQueueChart: React.FC<HistoricalQueueChartProps> = ({
 
             <button
               onClick={() => setSelectedEventId(null)}
-              className="text-xs font-mono text-slate-400 hover:text-white px-2 py-1 bg-slate-800 rounded hover:bg-slate-700"
+              className="text-xs font-mono text-slate-400 hover:text-white px-2.5 py-1 bg-slate-800/90 rounded border border-slate-700 hover:bg-slate-750 transition-colors"
             >
               Close
             </button>
@@ -830,14 +1041,14 @@ export const HistoricalQueueChart: React.FC<HistoricalQueueChartProps> = ({
             <span className="w-2.5 h-2.5 bg-amber-500 rotate-45 inline-block" />
             <span>Predicted Breach Marker</span>
           </div>
-          <div className="flex items-center gap-1.5 text-rose-400">
-            <span className="w-2.5 h-2.5 bg-rose-600 rounded-xs inline-block" />
-            <span>Active Breach Marker</span>
+          <div className="flex items-center gap-1.5 text-rose-400 font-medium">
+            <span className="w-3 h-3 bg-rose-600 rounded-sm border border-rose-300 inline-flex items-center justify-center text-[8px] text-white">⚡</span>
+            <span>Active Breach Incident Pin</span>
           </div>
         </div>
 
         <div className="text-[11px] text-slate-500">
-          Click any marker or dot on the graph to inspect exact breach context.
+          Hover or click active breach markers along the curve for instant system incident RCA correlation.
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Bell, Code, RotateCcw, Play, Pause, Zap, History, Layers, FileText, ShieldCheck } from 'lucide-react';
+import { Activity, Bell, Code, RotateCcw, Play, Pause, Zap, History, Layers, FileText, ShieldCheck, Flame, TrendingUp } from 'lucide-react';
 import { AlertState } from '../types';
 
 interface HeaderProps {
@@ -10,8 +10,8 @@ interface HeaderProps {
   isSimulating: boolean;
   onToggleSimulate: () => void;
   sampleCount: number;
-  activeTab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'tests' | 'combined';
-  onSelectTab: (tab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'tests' | 'combined') => void;
+  activeTab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'tests' | 'combined' | 'stability';
+  onSelectTab: (tab: 'live' | 'historical' | 'benchmarks' | 'integrations' | 'tests' | 'combined' | 'stability') => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -201,6 +201,19 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           <button
+            onClick={() => onSelectTab('stability')}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium whitespace-nowrap transition-all ${
+              activeTab === 'stability'
+                ? 'bg-indigo-600 text-white shadow-sm font-semibold'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Stability Trend</span>
+            <span className="text-[10px] px-1 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-mono">Moving Avg</span>
+          </button>
+
+          <button
             onClick={() => onSelectTab('combined')}
             className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs rounded-md font-medium whitespace-nowrap transition-all ${
               activeTab === 'combined'
@@ -209,7 +222,10 @@ export const Header: React.FC<HeaderProps> = ({
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>Combined View</span>
+            <span>Combined</span>
+            <span className="text-[10px] px-1 py-0.2 rounded bg-rose-500/20 text-rose-300 font-mono flex items-center gap-0.5">
+              <Flame className="w-2.5 h-2.5 text-rose-400" /> Heatmap
+            </span>
           </button>
         </div>
       </div>

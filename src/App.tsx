@@ -15,6 +15,10 @@ import { IntegrationPanel } from './components/IntegrationPanel';
 import { StudentPhaseReportModal } from './components/StudentPhaseReportModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { TestRunnerPanel } from './components/TestRunnerPanel';
+import { AlertHeatmapChart } from './components/AlertHeatmapChart';
+import { AlertFrequencyMovingAverage } from './components/AlertFrequencyMovingAverage';
+import { BreachPerformanceSummaryCard } from './components/BreachPerformanceSummaryCard';
+import { AnomalyScoreIndicator } from './components/AnomalyScoreIndicator';
 
 const DEFAULT_CONFIG: MonitorConfig = {
   threshold: 8,
@@ -38,7 +42,7 @@ export default function App() {
   const [simulationSpeed, setSimulationSpeed] = useState<number>(1);
   const [isCodeModalOpen, setIsCodeModalOpen] = useState<boolean>(false);
   const [isPhaseReportOpen, setIsPhaseReportOpen] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<'historical' | 'live' | 'benchmarks' | 'integrations' | 'tests' | 'combined'>('historical');
+  const [activeTab, setActiveTab] = useState<'historical' | 'live' | 'benchmarks' | 'integrations' | 'tests' | 'combined' | 'stability'>('historical');
 
   // Reference to QueueAlertMonitor instance
   const monitorRef = useRef<QueueAlertMonitor | null>(null);
@@ -370,6 +374,52 @@ export default function App() {
           slope={regressionDetails.slope}
         />
 
+        {/* Executive Workspace Summary: Breach Performance & Anomaly Score Indicator */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
+          <ErrorBoundary fallbackTitle="Breach Performance Summary Isolated">
+            <BreachPerformanceSummaryCard
+              events={events}
+              fullHistory={fullHistory}
+              threshold={config.threshold}
+              sustainSeconds={config.sustain_seconds}
+              currentState={state}
+              breachStart={breachStart}
+              className="h-full"
+            />
+          </ErrorBoundary>
+
+          <ErrorBoundary fallbackTitle="Anomaly Score Indicator Isolated">
+            <AnomalyScoreIndicator
+              fullHistory={fullHistory}
+              threshold={config.threshold}
+              windowMinutes={10}
+              className="h-full"
+            />
+          </ErrorBoundary>
+        </div>
+
+        {/* Combined Tab: Recharts Alert Occurrence Heatmap & Peak Failure Period Analyzer */}
+        {activeTab === 'combined' && (
+          <ErrorBoundary fallbackTitle="Alert Occurrence Heatmap Isolated">
+            <AlertHeatmapChart
+              events={events}
+              fullHistory={fullHistory}
+              threshold={config.threshold}
+            />
+          </ErrorBoundary>
+        )}
+
+        {/* Tab: Multi-Session Alert Frequency Moving Average & Stability Trend */}
+        {(activeTab === 'stability' || activeTab === 'combined') && (
+          <ErrorBoundary fallbackTitle="Alert Frequency Moving Average Isolated">
+            <AlertFrequencyMovingAverage
+              currentEvents={events}
+              currentFullHistory={fullHistory}
+              threshold={config.threshold}
+            />
+          </ErrorBoundary>
+        )}
+
         {/* Tab 1: Historical Queue Visualization */}
         {(activeTab === 'historical' || activeTab === 'combined') && (
           <ErrorBoundary fallbackTitle="Historical Queue Visualizer Isolated">
@@ -431,8 +481,8 @@ export default function App() {
           </ErrorBoundary>
         )}
 
-        {/* Two-Column Midsection: Regression Inspector & Simulation Controls (visible on live, historical, combined) */}
-        {(activeTab === 'live' || activeTab === 'historical' || activeTab === 'combined') && (
+        {/* Two-Column Midsection: Regression Inspector & Simulation Controls (visible on live, historical, combined, stability) */}
+        {(activeTab === 'live' || activeTab === 'historical' || activeTab === 'combined' || activeTab === 'stability') && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <RegressionInspector
               regression={regressionDetails}
@@ -458,7 +508,7 @@ export default function App() {
         )}
 
         {/* Configuration Parameter Sliders */}
-        {(activeTab === 'live' || activeTab === 'historical' || activeTab === 'combined') && (
+        {(activeTab === 'live' || activeTab === 'historical' || activeTab === 'combined' || activeTab === 'stability') && (
           <ParameterPanel
             config={config}
             onChangeConfig={handleChangeConfig}
@@ -467,7 +517,7 @@ export default function App() {
         )}
 
         {/* Real-time Alert Log Dispatch Stream */}
-        {(activeTab === 'live' || activeTab === 'historical' || activeTab === 'combined') && (
+        {(activeTab === 'live' || activeTab === 'historical' || activeTab === 'combined' || activeTab === 'stability') && (
           <AlertLog events={events} onClear={() => setEvents([])} />
         )}
       </main>
